@@ -195,7 +195,401 @@
 - `GET /user/requests?type=outgoing`
 - `PATCH /user/requests/{id}` (approve/reject/cancel/returned)
 
+
+# Development APIs only
+
+**Catatan:**
+- Endpoints ini **hanya aktif** jika environment variable `ENVIRONMENT=development`
+- Di production (ENVIRONMENT=production), return `404 Not Found` atau `403 Forbidden`
+- Semua endpoint butuh valid access token
+- DELETE user akan cascade delete semua item & request milik user tersebut
+
+### Delete Item
+
+**Request:**
+```json
+DELETE /dev/delete/item/{id}
+Authorization: Bearer {access_token}
+```
+
+**Response (sukses):**
+```json
+200 OK
+{
+  "message": "Item deleted successfully",
+  "item_id": 1
+}
+```
+
+**Response (not found):**
+```json
+404 Not Found
+{
+  "error": "Item not found"
+}
+```
+
+### Delete User
+
+**Request:**
+```json
+DELETE /dev/delete/user/{username}
+Authorization: Bearer {access_token}
+```
+
+**Response (sukses):**
+```json
+200 OK
+{
+  "message": "User and all related data deleted successfully",
+  "username": "testuser",
+  "deleted_items": 5,
+  "deleted_requests": 3
+}
+```
+
+**Response (not found):**
+```json
+404 Not Found
+{
+  "error": "User not found"
+}
+```
+
+### Development APIs **Selesai**
+---
+
 # API
+
+## Login
+
+**Request:**
+
+```json
+POST /auth/login
+Content-Type: application/json
+
+{
+  "username": "jqr123",
+  "password": "password123"
+}
+```
+
+**Response (sukses):**
+
+```json
+200 OK
+{
+  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ8...",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "user": {
+    "id": 1,
+    "username": "jqr123",
+    "name": "Jqwery Ddo",
+    "address": "Depan Poskamling RT2. Jl. Mawar No. 5 RT2"
+  }
+}
+```
+
+**Response (gagal):**
+
+```json
+401 Unauthorized
+{
+  "error": "Invalid username or password"
+}
+```
+
+## Refresh Token
+
+**Catatan:** Refresh token otomatis dilakukan sebelum setiap request API jika access_token hampir expired, atau saat menerima response 401 Unauthorized.
+
+Logout dilakukan oleh frontend, cukup hapus access token saja.
+
+JWT 
+
+    Access token payload: { user_id, username, exp: 1jam }
+    
+    Refresh token payload: { user_id, exp: 30hari }
+
+**Request:**
+
+```json
+POST /auth/refresh
+Content-Type: application/json
+
+{
+  "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ8..."
+}
+```
+
+**Response (sukses):**
+
+```json
+200 OK
+{
+  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "token_type": "Bearer",
+  "expires_in": 3600
+}
+```
+
+## Register
+
+**Validasi:**
+
+- Username: minimal 3 karakter, **lowercase**, alfanumerik + underscore saja (a-z, 0-9, _)
+- Password: minimal 6 karakter
+- Name & address: wajib diisi (tidak boleh kosong)
+
+**Request:**
+
+```json
+POST /auth/register
+Content-Type: application/json
+
+{
+  "username": "jqr123",
+  "password": "password123",
+  "name": "Jqwery Ddo",
+  "address": "Depan Poskamling RT2. Jl. Mawar No. 5 RT2"
+}
+```
+
+**Response (sukses) - auto login:**
+
+```json
+201 Created
+{
+  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ8...",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "user": {
+    "id": 2,
+    "username": "jqr123",
+    "name": "Jqwery Ddo",
+    "address": "Depan Poskamling RT2. Jl. Mawar No. 5 RT2"
+  }
+}
+```
+
+**Response (gagal - username sudah ada):**
+
+```json
+409 Conflict
+{
+  "error": "Username already exists"
+}
+```
+
+**Response (gagal - validasi username):**
+
+```json
+400 Bad Request
+{
+  "error": "Username must be lowercase, at least 3 characters, and contain only letters, numbers, and underscores"
+}
+```
+
+**Response (gagal - validasi password):**
+
+```json
+400 Bad Request
+{
+  "error": "Password must be at least 6 characters"
+}
+```
+
+**Response (gagal - field kosong):**
+
+```json
+400 Bad Request
+{
+  "error": "All fields are required"
+}
+```
+
+## Get Items (Homepage)
+
+**Request:**
+
+```
+GET /items?page=1&search=&type=all
+Authorization: Bearer {access_token}
+```
+
+**Query Parameters:**
+
+- `page` (optional): nomor halaman, default 1
+- `search` (optional): keyword pencarian case-insensitive (cari di: nama item, deskripsi, nama pemilik)
+- `type` (optional): filter tipe (all/borrow/share), default all
+
+**Response (sukses):**
+
+```json
+200 OK
+{
+  "items": [
+    {
+      "id": 1,
+      "name": "Bor Listrik",
+      "description": "Bor listrik Bosch 500W, kondisi bagus",
+      "qty": 1,
+      "remaining_qty": 1,
+      "unit": "pcs",
+      "thumbnail_url": "/media/items/1_thumb.jpg",
+      "photo_url": "/media/items/1_full.jpg",
+      "type": "borrow",
+      "status": "available",
+      "owner": {
+        "id": 2,
+        "username": "jqr123",
+        "name": "Jqwery Ddo",
+        "address": "Depan Poskamling RT2. Jl. Mawar No. 5 RT2"
+      }
+    },
+    {
+      "id": 2,
+      "name": "Nasi Goreng",
+      "description": "Nasi goreng sisa acara, masih hangat. Ambil secepatnya",
+      "qty": 10,
+      "remaining_qty": 7,
+      "unit": "porsi",
+      "thumbnail_url": "/media/items/2_thumb.jpg",
+      "photo_url": "/media/items/2_full.jpg",
+      "type": "share",
+      "status": "available",
+      "owner": {
+        "id": 3,
+        "username": "user2",
+        "name": "User Dua",
+        "address": "Jl. Melati No. 10 RT 01"
+      }
+    }
+  ],
+  "pagination": {
+    "current_page": 1,
+    "total_pages": 3,
+    "total_items": 67,
+    "items_per_page": 25
+  }
+}
+```
+
+**Response (unauthorized):**
+
+```json
+401 Unauthorized
+{
+  "error": "Invalid or expired token"
+}
+```
+
+**Catatan:**
+
+- Items per page: **25**
+- Search: **case-insensitive** di field nama item, deskripsi, dan nama pemilik
+- Semua data item dikirim lengkap per page
+- Frontend pakai accordion: collapsed tampilkan thumbnail + nama, expanded tampilkan semua data
+
+## Request Item
+
+**Request:**
+```json
+POST /items/1/request
+Authorization: Bearer {access_token}
+Content-Type: application/json
+
+{
+  "requested_qty": 50,
+  "date_start": "2025-01-15",
+  "date_end": "2025-01-17"
+}
+```
+
+**Response (sukses):**
+```json
+201 Created
+{
+  "request_id": 15,
+  "item": {
+    "id": 1,
+    "name": "Gelas Plastik",
+    "unit": "pcs"
+  },
+  "requested_qty": 50,
+  "date_start": "2025-01-15",
+  "date_end": "2025-01-17",
+  "status": "pending",
+  "requester": {
+    "id": 5,
+    "username": "jqr123",
+    "name": "Jqwery Ddo"
+  },
+  "created_at": "2025-01-14T10:30:00Z"
+}
+```
+
+**Response (gagal - qty tidak cukup):**
+```json
+400 Bad Request
+{
+  "error": "Insufficient quantity. Only 30 available"
+}
+```
+
+**Response (gagal - item tidak available):**
+```json
+400 Bad Request
+{
+  "error": "Item is not available"
+}
+```
+
+**Response (gagal - tanggal invalid):**
+```json
+400 Bad Request
+{
+  "error": "End date must be after start date"
+}
+```
+
+**Response (gagal - tanggal masa lalu):**
+```json
+400 Bad Request
+{
+  "error": "Start date cannot be in the past"
+}
+```
+
+**Response (gagal - qty invalid):**
+```json
+400 Bad Request
+{
+  "error": "Requested quantity must be greater than 0"
+}
+```
+
+**Response (unauthorized):**
+```json
+401 Unauthorized
+{
+  "error": "Invalid or expired token"
+}
+```
+
+**Catatan:**
+- Request dibuat (pending) -> `remaining_qty` langsung dikurangi (reserved)
+- Request rejected -> `remaining_qty` dikembalikan
+- Request approved -> tetap reserved sampai returned
+- Request returned -> `remaining_qty` dikembalikan
+- Boleh request item sendiri (no validation)
+- Multiple request bersamaan: first come first served
+
+
 
 ## Get User Items
 
@@ -771,394 +1165,3 @@ Content-Type: application/json
 - Jika AI response tidak terstruktur dengan baik, fallback ke raw text di field `recipe.raw_text`
 - Model Ollama: llama3 atau mistral (sesuai availability)
 
-## Development APIs (Dev Mode Only)
-
-**Catatan:**
-- Endpoints ini **hanya aktif** jika environment variable `ENVIRONMENT=development`
-- Di production (ENVIRONMENT=production), return `404 Not Found` atau `403 Forbidden`
-- Semua endpoint butuh valid access token
-- DELETE user akan cascade delete semua item & request milik user tersebut
-
-### Delete Item
-
-**Request:**
-```json
-DELETE /dev/delete/item/{id}
-Authorization: Bearer {access_token}
-```
-
-**Response (sukses):**
-```json
-200 OK
-{
-  "message": "Item deleted successfully",
-  "item_id": 1
-}
-```
-
-**Response (not found):**
-```json
-404 Not Found
-{
-  "error": "Item not found"
-}
-```
-
-### Delete User
-
-**Request:**
-```json
-DELETE /dev/delete/user/{username}
-Authorization: Bearer {access_token}
-```
-
-**Response (sukses):**
-```json
-200 OK
-{
-  "message": "User and all related data deleted successfully",
-  "username": "testuser",
-  "deleted_items": 5,
-  "deleted_requests": 3
-}
-```
-
-**Response (not found):**
-```json
-404 Not Found
-{
-  "error": "User not found"
-}
-```
-
-### Development APIs **Selesai**
----
-
-
-## Login
-
-**Request:**
-
-```json
-POST /auth/login
-Content-Type: application/json
-
-{
-  "username": "jqr123",
-  "password": "password123"
-}
-```
-
-**Response (sukses):**
-
-```json
-200 OK
-{
-  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-  "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ8...",
-  "token_type": "Bearer",
-  "expires_in": 3600,
-  "user": {
-    "id": 1,
-    "username": "jqr123",
-    "name": "Jqwery Ddo",
-    "address": "Depan Poskamling RT2. Jl. Mawar No. 5 RT2"
-  }
-}
-```
-
-**Response (gagal):**
-
-```json
-401 Unauthorized
-{
-  "error": "Invalid username or password"
-}
-```
-
-## Refresh Token
-
-**Catatan:** Refresh token otomatis dilakukan sebelum setiap request API jika access_token hampir expired, atau saat menerima response 401 Unauthorized.
-
-Logout dilakukan oleh frontend, cukup hapus access token saja.
-
-JWT 
-
-    Access token payload: { user_id, username, exp: 1jam }
-    
-    Refresh token payload: { user_id, exp: 30hari }
-
-**Request:**
-
-```json
-POST /auth/refresh
-Content-Type: application/json
-
-{
-  "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ8..."
-}
-```
-
-**Response (sukses):**
-
-```json
-200 OK
-{
-  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-  "token_type": "Bearer",
-  "expires_in": 3600
-}
-```
-
-## Register
-
-**Validasi:**
-
-- Username: minimal 3 karakter, **lowercase**, alfanumerik + underscore saja (a-z, 0-9, _)
-- Password: minimal 6 karakter
-- Name & address: wajib diisi (tidak boleh kosong)
-
-**Request:**
-
-```json
-POST /auth/register
-Content-Type: application/json
-
-{
-  "username": "jqr123",
-  "password": "password123",
-  "name": "Jqwery Ddo",
-  "address": "Depan Poskamling RT2. Jl. Mawar No. 5 RT2"
-}
-```
-
-**Response (sukses) - auto login:**
-
-```json
-201 Created
-{
-  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-  "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ8...",
-  "token_type": "Bearer",
-  "expires_in": 3600,
-  "user": {
-    "id": 2,
-    "username": "jqr123",
-    "name": "Jqwery Ddo",
-    "address": "Depan Poskamling RT2. Jl. Mawar No. 5 RT2"
-  }
-}
-```
-
-**Response (gagal - username sudah ada):**
-
-```json
-409 Conflict
-{
-  "error": "Username already exists"
-}
-```
-
-**Response (gagal - validasi username):**
-
-```json
-400 Bad Request
-{
-  "error": "Username must be lowercase, at least 3 characters, and contain only letters, numbers, and underscores"
-}
-```
-
-**Response (gagal - validasi password):**
-
-```json
-400 Bad Request
-{
-  "error": "Password must be at least 6 characters"
-}
-```
-
-**Response (gagal - field kosong):**
-
-```json
-400 Bad Request
-{
-  "error": "All fields are required"
-}
-```
-
-## Get Items (Homepage)
-
-**Request:**
-
-```
-GET /items?page=1&search=&type=all
-Authorization: Bearer {access_token}
-```
-
-**Query Parameters:**
-
-- `page` (optional): nomor halaman, default 1
-- `search` (optional): keyword pencarian case-insensitive (cari di: nama item, deskripsi, nama pemilik)
-- `type` (optional): filter tipe (all/borrow/share), default all
-
-**Response (sukses):**
-
-```json
-200 OK
-{
-  "items": [
-    {
-      "id": 1,
-      "name": "Bor Listrik",
-      "description": "Bor listrik Bosch 500W, kondisi bagus",
-      "qty": 1,
-      "remaining_qty": 1,
-      "unit": "pcs",
-      "thumbnail_url": "/media/items/1_thumb.jpg",
-      "photo_url": "/media/items/1_full.jpg",
-      "type": "borrow",
-      "status": "available",
-      "owner": {
-        "id": 2,
-        "username": "jqr123",
-        "name": "Jqwery Ddo",
-        "address": "Depan Poskamling RT2. Jl. Mawar No. 5 RT2"
-      }
-    },
-    {
-      "id": 2,
-      "name": "Nasi Goreng",
-      "description": "Nasi goreng sisa acara, masih hangat. Ambil secepatnya",
-      "qty": 10,
-      "remaining_qty": 7,
-      "unit": "porsi",
-      "thumbnail_url": "/media/items/2_thumb.jpg",
-      "photo_url": "/media/items/2_full.jpg",
-      "type": "share",
-      "status": "available",
-      "owner": {
-        "id": 3,
-        "username": "user2",
-        "name": "User Dua",
-        "address": "Jl. Melati No. 10 RT 01"
-      }
-    }
-  ],
-  "pagination": {
-    "current_page": 1,
-    "total_pages": 3,
-    "total_items": 67,
-    "items_per_page": 25
-  }
-}
-```
-
-**Response (unauthorized):**
-
-```json
-401 Unauthorized
-{
-  "error": "Invalid or expired token"
-}
-```
-
-**Catatan:**
-
-- Items per page: **25**
-- Search: **case-insensitive** di field nama item, deskripsi, dan nama pemilik
-- Semua data item dikirim lengkap per page
-- Frontend pakai accordion: collapsed tampilkan thumbnail + nama, expanded tampilkan semua data
-
-## Request Item
-
-**Request:**
-```json
-POST /items/1/request
-Authorization: Bearer {access_token}
-Content-Type: application/json
-
-{
-  "requested_qty": 50,
-  "date_start": "2025-01-15",
-  "date_end": "2025-01-17"
-}
-```
-
-**Response (sukses):**
-```json
-201 Created
-{
-  "request_id": 15,
-  "item": {
-    "id": 1,
-    "name": "Gelas Plastik",
-    "unit": "pcs"
-  },
-  "requested_qty": 50,
-  "date_start": "2025-01-15",
-  "date_end": "2025-01-17",
-  "status": "pending",
-  "requester": {
-    "id": 5,
-    "username": "jqr123",
-    "name": "Jqwery Ddo"
-  },
-  "created_at": "2025-01-14T10:30:00Z"
-}
-```
-
-**Response (gagal - qty tidak cukup):**
-```json
-400 Bad Request
-{
-  "error": "Insufficient quantity. Only 30 available"
-}
-```
-
-**Response (gagal - item tidak available):**
-```json
-400 Bad Request
-{
-  "error": "Item is not available"
-}
-```
-
-**Response (gagal - tanggal invalid):**
-```json
-400 Bad Request
-{
-  "error": "End date must be after start date"
-}
-```
-
-**Response (gagal - tanggal masa lalu):**
-```json
-400 Bad Request
-{
-  "error": "Start date cannot be in the past"
-}
-```
-
-**Response (gagal - qty invalid):**
-```json
-400 Bad Request
-{
-  "error": "Requested quantity must be greater than 0"
-}
-```
-
-**Response (unauthorized):**
-```json
-401 Unauthorized
-{
-  "error": "Invalid or expired token"
-}
-```
-
-**Catatan:**
-- Request dibuat (pending) -> `remaining_qty` langsung dikurangi (reserved)
-- Request rejected -> `remaining_qty` dikembalikan
-- Request approved -> tetap reserved sampai returned
-- Request returned -> `remaining_qty` dikembalikan
-- Boleh request item sendiri (no validation)
-- Multiple request bersamaan: first come first served
