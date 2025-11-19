@@ -261,7 +261,9 @@ Authorization: Bearer {access_token}
 
 # API
 
-## Login
+## Login & Register
+
+### Login
 
 **Request:**
 
@@ -302,7 +304,7 @@ Content-Type: application/json
 }
 ```
 
-## Refresh Token
+### Refresh Token
 
 **Catatan:** Refresh token otomatis dilakukan sebelum setiap request API jika access_token hampir expired, atau saat menerima response 401 Unauthorized.
 
@@ -336,7 +338,7 @@ Content-Type: application/json
 }
 ```
 
-## Register
+### Register
 
 **Validasi:**
 
@@ -412,7 +414,9 @@ Content-Type: application/json
 }
 ```
 
-## Get Items (Homepage)
+## Homepage
+
+### Get Items (Homepage)
 
 **Request:**
 
@@ -495,7 +499,7 @@ Authorization: Bearer {access_token}
 - Semua data item dikirim lengkap per page
 - Frontend pakai accordion: collapsed tampilkan thumbnail + nama, expanded tampilkan semua data
 
-## Request Item
+### Request Item
 
 **Request:**
 ```json
@@ -590,8 +594,9 @@ Content-Type: application/json
 - Multiple request bersamaan: first come first served
 
 
+## My Page
 
-## Get User Items
+### Get User Items
 
 **Request:**
 ```
@@ -649,7 +654,7 @@ Authorization: Bearer {access_token}
 - Urutkan berdasarkan `created_at` DESC (terbaru dulu)
 - Tidak ada pagination (asumsi user tidak punya banyak item)
 
-## Create User Item
+### Create User Item
 
 **Request:**
 ```json
@@ -732,7 +737,7 @@ Content-Type: multipart/form-data
 - `remaining_qty` otomatis = `qty` saat create
 - Server generate thumbnail dari photo (resize)
 
-## Update User Item
+### Update User Item
 
 **Request:**
 ```json
@@ -807,7 +812,7 @@ Content-Type: multipart/form-data
 - Jika `qty` diubah: `remaining_qty` = `qty` - (total qty yang di-reserve di pending/approved requests)
 - Tidak boleh ubah `qty` menjadi lebih kecil dari yang sudah di-reserve
 
-## Delete User Item
+### Delete User Item
 
 **Request:**
 ```
@@ -862,7 +867,7 @@ Authorization: Bearer {access_token}
 - Request dengan status `rejected` atau `returned` boleh dihapus
 - Saat delete, hapus juga file foto & thumbnail
 
-## Get User Requests
+### Get User Requests
 
 **Request:**
 ```
@@ -976,7 +981,7 @@ Authorization: Bearer {access_token}
 - Urutkan berdasarkan `created_at` DESC (terbaru dulu)
 - Tidak ada pagination (asumsi tidak banyak request)
 
-## Update Request Status
+### Update Request Status
 
 **Request (approve):**
 ```json
@@ -1089,7 +1094,9 @@ Content-Type: application/json
 - Owner hanya bisa approve/reject/returned
 - Requester hanya bisa cancel (dan hanya saat pending)
 
-## Generate AI Recipe
+## Recipe
+
+### Generate AI Recipe
 
 **Request:**
 ```json
